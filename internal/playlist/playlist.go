@@ -42,7 +42,7 @@ func isDelim(c byte) bool {
 
 // FirstStream is the first http(s) URL of a playlist body.
 func FirstStream(body string) string {
-	for _, line := range strings.FieldsFunc(body, func(r rune) bool { return r == '\n' || r == '\r' }) {
+	for line := range strings.FieldsFuncSeq(body, func(r rune) bool { return r == '\n' || r == '\r' }) {
 		c := strings.TrimSpace(line)
 		if c == "" || strings.HasPrefix(c, "#") || strings.HasPrefix(c, ";") {
 			continue
