@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"viritin/internal/config"
@@ -19,6 +21,7 @@ import (
 const (
 	DefaultURL = "https://raw.githubusercontent.com/ollisulopuisto/viritin/master/presets"
 	maxBytes   = 512 * 1024
+	maxFetches = 8 // at the same time
 )
 
 type Presets struct {
@@ -100,6 +103,12 @@ func (p *Presets) fetch(code string) bool {
 		return false
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		// Not a fault: most countries have no list yet, and "getting error" sent
+		// people looking for one (issue #81).
+		log.Printf("Presets: there is no list for '%s' at %s (HTTP 404)", code, url)
+		return false
+	}
 	if resp.StatusCode != http.StatusOK {
 		log.Printf("Presets: getting error %s (HTTP %d)", url, resp.StatusCode)
 		return false
@@ -153,12 +162,22 @@ func (p *Presets) Refresh() bool {
 		log.Printf("Presets: cannot create %s", p.Dir)
 		return false
 	}
-	fresh := 0
+	// All at once: nothing is served until this returns, and one after another a
+	// repository that does not answer cost 20 seconds per country.
+	var got atomic.Int32
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, maxFetches)
 	for _, c := range codes {
-		if p.fetch(c) {
-			fresh++
-		}
+		slots <- struct{}{}
+		wg.Go(func() {
+			defer func() { <-slots }()
+			if p.fetch(c) {
+				got.Add(1)
+			}
+		})
 	}
+	wg.Wait()
+	fresh := int(got.Load())
 	ok := len(p.CachedFiles()) > 0
 	switch {
 	case fresh == len(codes):

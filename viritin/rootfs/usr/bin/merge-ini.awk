@@ -7,6 +7,13 @@
 # without regard to case, which is how the ini reader treats them -- appending
 # the fragment instead would leave a second [Configuration] that the reader
 # never looks at, so the setting would be silently ignored.
+#
+# A fragment line that cannot be used is reported on stderr, which is the add-on
+# log. Only the name is printed, never the value: it may be a password.
+
+function ignored(why) {
+    print "Extra configuration: line " FNR " ignored, " why > "/dev/stderr"
+}
 
 function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
 
@@ -18,9 +25,12 @@ NR == FNR {
         if (!(sec in known)) { known[sec] = 1; order[++nsec] = sec; label[sec] = t }
         next
     }
-    if (t == "" || t ~ /^[;#]/ || index(t, "=") == 0) next
-    if (sec == "") next                       # a key before any section header
-    k = tolower(trim(substr(t, 1, index(t, "=") - 1)))
+    if (t == "" || t ~ /^[;#]/) next
+    if (t ~ /^\[/) { ignored("a [Section] header must be on a line of its own"); next }
+    if (index(t, "=") == 0) { ignored("it is not a Name=value setting"); next }
+    k = trim(substr(t, 1, index(t, "=") - 1))
+    if (sec == "") { ignored("'" k "' has no [Section] header above it"); next }
+    k = tolower(k)
     if (!((sec SUBSEP k) in value)) { keys[sec] = keys[sec] k "\n" }
     value[sec SUBSEP k] = t
     next

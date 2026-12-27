@@ -54,6 +54,7 @@ it:
 
     ./script/smoke-test.sh          vTuner protocol, both path shapes, legacy routes
     ./script/test-presets.sh        fetch, validate, cache, merge, fallbacks
+    ./script/test-merge-ini.sh      the add-on's extra configuration: what is merged, and what is reported
     ./script/test-radiobrowser.sh   filtering, and awkward upstream responses
     ./script/test-leaks.sh          whether the heap grows with load (needs CHECKED=1)
     ./script/fuzz-test.sh           malformed DNS packets, hostile logos, ids that are not ids

@@ -69,6 +69,9 @@ type Server struct {
 	iconOnce   sync.Once
 	iconBytes  []byte
 	httpClient *http.Client
+
+	logoMu     sync.Mutex
+	logoFailed map[string]time.Time // logo URL -> when it may be tried again
 }
 
 func New(cfg *config.Config, avr *config.AVR, urlHost string, store *stations.Store, bm *bookmark.Store, dns *dnsserver.Server, rb *radiobrowser.Client) *Server {
@@ -327,6 +330,9 @@ const (
 	iconMaxBytes  = 4 * 1024 * 1024
 	iconMaxEdge   = 8192
 	iconMaxPixels = 16 * 1024 * 1024
+
+	logoRetryAfter = 10 * time.Minute
+	maxFailedLogos = 2048
 )
 
 var safeIconKey = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
@@ -379,7 +385,7 @@ func (s *Server) icon(w http.ResponseWriter, r *http.Request) {
 			logoURL = st.Icon
 		}
 	}
-	if logoURL != "" {
+	if logoURL != "" && !s.logoFailedRecently(logoURL) {
 		if out, ok := s.fetchLogo(logoURL); ok {
 			if cacheOn {
 				_ = os.MkdirAll(s.cfg.CacheDir(), 0o755)
@@ -390,9 +396,31 @@ func (s *Server) icon(w http.ResponseWriter, r *http.Request) {
 			s.respond(w, http.StatusOK, "image/jpeg", out)
 			return
 		}
+		s.noteLogoFailed(logoURL)
 		log.Printf("Cannot process image from %q", logoURL)
 	}
 	s.servePlaceholder(w)
+}
+
+// logoFailedRecently and noteLogoFailed keep a dead logo from being fetched on
+// every request. Receivers ask for each logo twice (HEAD, then GET) and again on
+// every visit to the menu, and a host that does not answer costs the full
+// timeout each time.
+func (s *Server) logoFailedRecently(u string) bool {
+	s.logoMu.Lock()
+	defer s.logoMu.Unlock()
+	return time.Now().Before(s.logoFailed[u])
+}
+
+func (s *Server) noteLogoFailed(u string) {
+	s.logoMu.Lock()
+	defer s.logoMu.Unlock()
+	// The URLs are chosen by whoever submitted the station, so the list is
+	// bounded. Starting over costs a few repeated fetches, nothing more.
+	if s.logoFailed == nil || len(s.logoFailed) >= maxFailedLogos {
+		s.logoFailed = map[string]time.Time{}
+	}
+	s.logoFailed[u] = time.Now().Add(logoRetryAfter)
 }
 
 func (s *Server) fetchLogo(u string) ([]byte, bool) {
@@ -488,6 +516,13 @@ func (s *Server) placeholder() []byte {
 // scale is a box filter, enough for shrinking a 192px mark.
 func scale(src image.Image, w, h int) image.Image {
 	sb := src.Bounds()
+	// At boxes every pixel into a color.Color, one allocation each: four million
+	// for a 2000x2000 logo. RGBA64At returns the same numbers without it, and
+	// every type the decoders produce has it.
+	at := func(x, y int) (r, g, b, a uint32) { return src.At(x, y).RGBA() }
+	if fast, ok := src.(image.RGBA64Image); ok {
+		at = func(x, y int) (r, g, b, a uint32) { return fast.RGBA64At(x, y).RGBA() }
+	}
 	dst := image.NewRGBA(image.Rect(0, 0, w, h))
 	draw.Draw(dst, dst.Bounds(), image.White, image.Point{}, draw.Src) // flatten alpha onto white, as JPEG has none
 	for y := 0; y < h; y++ {
@@ -503,7 +538,7 @@ func scale(src image.Image, w, h int) image.Image {
 			var r, g, b, n uint32
 			for yy := y0; yy < y1 && yy < sb.Max.Y; yy++ {
 				for xx := x0; xx < x1 && xx < sb.Max.X; xx++ {
-					cr, cg, cb, ca := src.At(xx, yy).RGBA()
+					cr, cg, cb, ca := at(xx, yy)
 					// composite over white
 					cr = cr + (0xffff - ca)
 					cg = cg + (0xffff - ca)

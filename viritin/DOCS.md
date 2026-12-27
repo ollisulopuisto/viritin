@@ -110,7 +110,8 @@ station names, and is for working out why something will not play.
 cover. Include the `[Section]` header. It is merged into the generated
 configuration rather than tacked on the end, so a setting here overrides the
 same setting from the options above, and a section that already exists is added
-to rather than duplicated:
+to rather than duplicated. A line that cannot be used, such as a setting with no
+header above it, is named in the add-on's log:
 
 ```ini
 [Configuration]
