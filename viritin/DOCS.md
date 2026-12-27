@@ -110,7 +110,8 @@ station names, and is for working out why something will not play.
 cover. Include the `[Section]` header. It is merged into the generated
 configuration rather than tacked on the end, so a setting here overrides the
 same setting from the options above, and a section that already exists is added
-to rather than duplicated:
+to rather than duplicated. A line that cannot be used, such as a setting with no
+header above it, is named in the add-on's log:
 
 ```ini
 [Configuration]
@@ -183,17 +184,20 @@ This is tested at the protocol level but **not yet confirmed on real hardware**.
 ## Country presets
 
 Turn on **Country presets** and set **Preset countries** to one or more
-two-letter codes (`fi`, or `fi,se`). On start, Viritin fetches a curated list
-for each and merges it into **My stations**, so the receiver has something worth
-playing before you have written a station file.
+two-letter codes, separated by commas. **Only Finland (`fi`) has a list so
+far.** On start, Viritin fetches a curated list for each and merges it into
+**My stations**, so the receiver has something worth playing before you have
+written a station file.
 
 Your own `stations.ini` is loaded first and always wins: a category that appears
 in both is merged rather than duplicated, and a station you already have is not
 added twice. A preset can never overwrite anything of yours.
 
 If a fetch fails, the copy from last time is used and the log says so — the
-failure names the URL and the reason. Which lists exist, and how to contribute
-one, is in the `presets/` folder of the Viritin repository.
+failure names the URL and the reason. `HTTP 404` there means nobody has made a
+list for that country yet; the rest of Viritin is unaffected. Which lists
+exist, and how to contribute one, is in the `presets/` folder of the Viritin
+repository.
 
 ## Security
 

@@ -5,12 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Calendar Versioning](https://calver.org/).
 
-## [Unreleased]
+## [26.12.27.404] - 2026-12-27
 
 ### Fixed
-- The HTTPS relay was handed the raw `WebServerIPAddress` value, so with the shipped `default` and `RelayHTTPS=1` it failed to start (`lookup default`). It now binds the same resolved address as the web service; `smoke-test.sh` checks it with the shipped addresses.
+- The HTTPS relay was handed the raw `WebServerIPAddress` value, so with the shipped `default` and `RelayHTTPS=1` it failed to start (`lookup default`). It now binds the same resolved address as the web service; `smoke-test.sh` checks it with the shipped addresses. The Home Assistant add-on always writes `default` there, so its relay could not start without an override ([#81](https://github.com/ollisulopuisto/viritin/issues/81)).
 - The MikroTik image did not build: `.dockerignore` still whitelisted the Pascal sources and hid `main.go`, `go.mod`, `go.sum` and `internal/`, and the build stage used Go 1.24 against `go.mod`'s 1.26.
 - The MikroTik entrypoint now also carries over `retuner.ini`, not only `ytuner.ini`; a Retuner install upgraded to Viritin started from default settings.
+- A station logo that failed to load was fetched again on every request, up to 15 seconds each time. It is now left alone for ten minutes and the placeholder served meanwhile.
+- The add-on's extra configuration dropped lines it could not use without a word, such as a setting with no `[Section]` header. It now names them in the log, without their values ([#81](https://github.com/ollisulopuisto/viritin/issues/81)).
+
+### Changed
+- Presets for several countries are fetched at the same time. Nothing is served until they have been tried, and a repository that did not answer cost 20 seconds per country.
+- Scaling a large logo is about three times faster and no longer allocates memory for every pixel.
+- A country with no preset list logs `there is no list for 'hu'` instead of `getting error`.
+- The add-on documentation says which country presets exist (only `fi` so far) and what an HTTP 404 for one means. Its example used `se`, which has never existed.
 
 ## [26.11.25.403] - 2026-11-25
 

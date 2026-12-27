@@ -98,7 +98,8 @@ configuration:
   preset_countries:
     name: Preset countries
     description: >-
-      Comma-separated two-letter country codes, such as "fi" or "fi,se".
+      Comma-separated two-letter country codes. Only "fi" has a list so far;
+      any other code logs an HTTP 404 and adds nothing.
       Anything that is not exactly two letters is refused and named in the log.
       Leave empty and nothing is fetched. Available lists are in the presets
       folder of the Viritin repository.

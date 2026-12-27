@@ -43,6 +43,7 @@ jobs:
       - name: Test
         run: |
           bash ./script/smoke-test.sh
+          bash ./script/test-merge-ini.sh
           bash ./script/test-presets.sh
           bash ./script/test-radiobrowser.sh
           bash ./script/test-preset-strikes.sh

@@ -1,11 +1,16 @@
 package presets
 
 import (
+	"bytes"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 func TestCountryCodes(t *testing.T) {
@@ -62,5 +67,44 @@ func TestOversizedAnswerIsRefusedEvenIfPrefixValidates(t *testing.T) {
 	b, _ = os.ReadFile(filepath.Join(p.Dir, "fi.ini"))
 	if len(b) != maxBytes {
 		t.Fatalf("a list exactly at the cap should be accepted, got %d bytes", len(b))
+	}
+}
+
+// Nothing is served until the presets have been tried, so countries fetched one
+// after another added up: a repository that does not answer cost 20 seconds each.
+func TestCountriesAreFetchedAtTheSameTime(t *testing.T) {
+	var arrived sync.WaitGroup
+	arrived.Add(2)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		arrived.Done()
+		both := make(chan struct{})
+		go func() { arrived.Wait(); close(both) }()
+		select {
+		case <-both:
+			_, _ = w.Write([]byte("[A]\nOne=http://x/1\n"))
+		case <-time.After(2 * time.Second):
+			http.Error(w, "the other request never came", http.StatusServiceUnavailable)
+		}
+	}))
+	defer srv.Close()
+	p := &Presets{Enabled: true, Countries: "fi,se", URL: srv.URL, Dir: filepath.Join(t.TempDir(), "presets")}
+	p.Refresh()
+	if n := len(p.CachedFiles()); n != 2 {
+		t.Fatalf("%d of 2 lists arrived; the fetches waited for each other", n)
+	}
+}
+
+// "getting error ... (HTTP 404)" read like a fault (issue #81). It means nobody
+// has made a list for that country.
+func TestMissingCountryIsExplained(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+	var out bytes.Buffer
+	log.SetOutput(&out)
+	defer log.SetOutput(os.Stderr)
+	p := &Presets{Enabled: true, Countries: "hu", URL: srv.URL, Dir: filepath.Join(t.TempDir(), "presets")}
+	p.Refresh()
+	if !strings.Contains(out.String(), "there is no list for 'hu'") || !strings.Contains(out.String(), srv.URL+"/hu.ini") {
+		t.Fatalf("log: %s", out.String())
 	}
 }
