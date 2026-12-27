@@ -48,4 +48,6 @@ jobs:
           bash ./script/test-preset-strikes.sh
           bash ./script/test-preset-icons.sh
           bash ./script/fuzz-test.sh
+          bash ./script/test-remote.sh
+          bash ./script/test-update.sh
         shell: bash

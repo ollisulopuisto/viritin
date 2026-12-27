@@ -5,7 +5,7 @@
 #   sudo ./viritin-update.sh            # update if there is a newer release
 #   sudo ./viritin-update.sh --check    # say what would happen, change nothing
 #
-# Environment: PREFIX (default /usr/local/retuner), REPO, SERVICE, RESTART_CMD.
+# Environment: PREFIX (default /usr/local/viritin), REPO, SERVICE, RESTART_CMD.
 #
 # This is meant to run unattended, on a machine nobody is sitting at - which is
 # the whole reason the rollback exists. A release that does not start would
